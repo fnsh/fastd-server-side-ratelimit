@@ -5,7 +5,7 @@ LDFLAGS ?=
 LDLIBS ?=
 
 TARGET := fssrl-client
-SOURCES := main.c communication.c log.c
+SOURCES := main.c communication.c limit.c log.c packet-handler.c system.c
 OBJECTS := $(SOURCES:.c=.o)
 
 .PHONY: all clean

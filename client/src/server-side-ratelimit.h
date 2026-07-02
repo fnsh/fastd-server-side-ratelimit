@@ -73,10 +73,17 @@ struct ssr_state {
 	} configured;
 };
 
+int ssr_communication_check_health(struct ssr_state *state);
 int ssr_communication_send(struct ssr_state *state, struct ssr_packet_v1 *packet);
 int ssr_communication_receive(struct ssr_state *state, struct ssr_packet_v1 *packet);
 int ssr_communication_init(struct ssr_state *state);
 int ssr_communication_close(struct ssr_state *state);
 
+int ssr_limit_apply(struct ssr_state *state, uint32_t downstream_rate, uint32_t upstream_rate);
+
+int ssr_system_update_state(struct ssr_state *state);
+
+int ssr_packet_handle_receive(struct ssr_state *state, struct ssr_packet_v1 *packet);
+int ssr_packet_handle_send(struct ssr_state *state);
 
 #endif

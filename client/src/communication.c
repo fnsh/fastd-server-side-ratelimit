@@ -13,6 +13,45 @@
 #include "log.h"
 #include "server-side-ratelimit.h"
 
+int ssr_communication_check_health(struct ssr_state *state)
+{
+	int scope_id = if_nametoindex(state->config.ratelimit_ifname);
+	int ret = 0;
+
+	/* Need to validate Network is set up correctly.
+		* The interface might not be there yet or have disappeared.
+		*
+		* For this reason, check if the interface is present.
+		*/
+
+	if (scope_id != state->communication_scope_id) {
+		if (state->communication_scope_id != 0) {
+			ssr_log(LOG_INFO, "Interface %s scope_id changed from %d to %d", state->config.ratelimit_ifname, state->communication_scope_id, scope_id);
+		}
+		state->communication_scope_id = scope_id;
+		state->communication_ok = 0;
+		ssr_communication_close(state);
+	}
+
+	if (!state->communication_ok){
+		ret = ssr_communication_init(state);
+		if (ret < 0) {
+			if (state->communication_ok) {
+				ssr_log(LOG_ERR, "Communication init failed: %d", ret);
+				state->communication_ok = 0;
+			}
+			ssr_communication_close(state);
+			sleep(5);
+			return ret;
+		} else {
+			state->communication_ok = 1;
+			state->rate_update_force = 1;
+		}
+	}
+
+	return 0;
+}
+
 int ssr_communication_socket_create(void)
 {
 	int fd;
