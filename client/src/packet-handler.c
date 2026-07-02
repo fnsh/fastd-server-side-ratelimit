@@ -6,6 +6,34 @@
 #include "log.h"
 #include "server-side-ratelimit.h"
 
+#define SHAPER_STATE_STRING(state) ((state) ? "enabled" : "disabled")
+
+int ssr_packet_handle_print_shaper_state(struct ssr_state *state)
+{
+	ssr_log(LOG_INFO, "Current shaper state (Local):");
+	ssr_log(LOG_INFO, "  Downstream: %u kbps (%s)", state->downstream_configured,
+		SHAPER_STATE_STRING(!state->configured.downstream_shaping_disabled));
+	ssr_log(LOG_INFO, "  Upstream: %u kbps (%s)", state->upstream_configured,
+		SHAPER_STATE_STRING(!state->configured.upstream_shaping_disabled));
+	ssr_log(LOG_INFO, "Current shaper state (Remote):");
+	ssr_log(LOG_INFO, "  Downstream: %u kbps (%s)", ntohl(state->last_server_packet.downstream_configured),
+		SHAPER_STATE_STRING(!(ntohl(state->last_server_packet.global_configuration_flags) & SSR_GCF_SERVER_DISABLE_DOWNSTREAM_SHAPING)));
+	ssr_log(LOG_INFO, "  Upstream: %u kbps (%s)", ntohl(state->last_server_packet.upstream_configured),
+		SHAPER_STATE_STRING(!(ntohl(state->last_server_packet.global_configuration_flags) & SSR_GCF_SERVER_DISABLE_UPSTREAM_SHAPING)));
+	ssr_log(LOG_INFO, "Local shaper target (Set by Server):");
+	ssr_log(LOG_INFO, "  Downstream: %u kbps", state->downstream_target);
+	ssr_log(LOG_INFO, "  Upstream: %u kbps", state->upstream_target);
+	ssr_log(LOG_INFO, "Shaper limits (Local):");
+	ssr_log(LOG_INFO, "  Downstream: %u kbps - %u kbps", state->config.downstream_min, state->config.downstream_max);
+	ssr_log(LOG_INFO, "  Upstream: %u kbps - %u kbps", state->config.upstream_min, state->config.upstream_max);
+	ssr_log(LOG_INFO, "Shaper limits (Remote):");
+	ssr_log(LOG_INFO, "  Downstream: %u kbps - %u kbps", ntohl(state->last_server_packet.downstream_min), ntohl(state->last_server_packet.downstream_max));
+	ssr_log(LOG_INFO, "  Upstream: %u kbps - %u kbps", ntohl(state->last_server_packet.upstream_min), ntohl(state->last_server_packet.upstream_max));
+	return 0;
+}
+
+#undef SHAPER_STATE_STRING
+
 int ssr_packet_handle_receive(struct ssr_state *state, struct ssr_packet_v1 *packet)
 {
 	// Extract Rate information and apply
@@ -14,53 +42,11 @@ int ssr_packet_handle_receive(struct ssr_state *state, struct ssr_packet_v1 *pac
 	uint32_t global_configuration_flags = ntohl(packet->global_configuration_flags);
 	uint32_t downstream_configured_new = downstream_target;
 	uint32_t upstream_configured_new = upstream_target;
-
-	int update = 0;
+	int update_remote = 0;
+	int update_local = state->rate_update_force;
 
 	state->downstream_target = downstream_target;
 	state->upstream_target = upstream_target;
-
-	if (packet->global_configuration_flags != state->last_server_packet.global_configuration_flags) {
-		ssr_log(LOG_INFO, "Server has updated global configuration flags: server-upstream-shaping %s, server-downstream-shaping %s, client-upstream-shaping %s, client-downstream-shaping %s",
-			(global_configuration_flags & SSR_GCF_SERVER_DISABLE_UPSTREAM_SHAPING) ? "disabled" : "enabled",
-			(global_configuration_flags & SSR_GCF_SERVER_DISABLE_DOWNSTREAM_SHAPING) ? "disabled" : "enabled",
-			(global_configuration_flags & SSR_GCF_CLIENT_DISABLE_UPSTREAM_SHAPING) ? "disabled" : "enabled",
-			(global_configuration_flags & SSR_GCF_CLIENT_DISABLE_DOWNSTREAM_SHAPING) ? "disabled" : "enabled");
-
-		uint32_t changed_flags = global_configuration_flags ^ ntohl(state->last_server_packet.global_configuration_flags);
-
-		if (changed_flags & SSR_GCF_CLIENT_DISABLE_DOWNSTREAM_SHAPING) {
-			ssr_log(LOG_INFO, "Server requests to %s downstream shaping on client",
-				(global_configuration_flags & SSR_GCF_CLIENT_DISABLE_DOWNSTREAM_SHAPING) ? "disable" : "enable");
-			update = 1;
-		}
-
-		if (changed_flags & SSR_GCF_CLIENT_DISABLE_UPSTREAM_SHAPING) {
-			ssr_log(LOG_INFO, "Server requests to %s upstream shaping on client",
-				(global_configuration_flags & SSR_GCF_CLIENT_DISABLE_UPSTREAM_SHAPING) ? "disable" : "enable");
-			update = 1;
-		}
-	}
-
-	if (packet->downstream_configured != state->last_server_packet.downstream_configured ||
-	    packet->upstream_configured != state->last_server_packet.upstream_configured) {
-		ssr_log(LOG_INFO, "Server has updated configured rates: downstream %u kbps, upstream %u kbps", ntohl(packet->downstream_configured), ntohl(packet->upstream_configured));
-	}
-
-	if (packet->downstream_target != state->last_server_packet.downstream_target ||
-	    packet->upstream_target != state->last_server_packet.upstream_target) {
-		ssr_log(LOG_INFO, "Server has updated target rates: downstream %u kbps, upstream %u kbps", ntohl(packet->downstream_target), ntohl(packet->upstream_target));
-	}
-
-	if (packet->downstream_min != state->last_server_packet.downstream_min ||
-	    packet->downstream_max != state->last_server_packet.downstream_max) {
-		ssr_log(LOG_INFO, "Server has updated downstream limits: min %u kbps, max %u kbps", ntohl(packet->downstream_min), ntohl(packet->downstream_max));
-	}
-
-	if (packet->upstream_min != state->last_server_packet.upstream_min ||
-	    packet->upstream_max != state->last_server_packet.upstream_max) {
-		ssr_log(LOG_INFO, "Server has updated upstream limits: min %u kbps, max %u kbps", ntohl(packet->upstream_min), ntohl(packet->upstream_max));
-	}
 
 	if (global_configuration_flags & SSR_GCF_CLIENT_DISABLE_DOWNSTREAM_SHAPING ||
 	    state->config.disable_shaping.local.downstream) {
@@ -90,15 +76,31 @@ int ssr_packet_handle_receive(struct ssr_state *state, struct ssr_packet_v1 *pac
 		state->configured.upstream_shaping_disabled = false;
 	}
 
-	if (state->downstream_configured != downstream_configured_new) {
-		ssr_log(LOG_INFO, "Updating downstream rate limit from %u kbps to %u kbps", state->downstream_configured, downstream_configured_new);
-		update = 1;
-	}
+	/* GCF changed? */
+	if (state->last_server_packet.global_configuration_flags != global_configuration_flags)
+		update_local = 1;
 
-	if (state->upstream_configured != upstream_configured_new) {
-		ssr_log(LOG_INFO, "Updating upstream rate limit from %u kbps to %u kbps", state->upstream_configured, upstream_configured_new);
-		update = 1;
-	}
+	/* Local rate changed? */
+	if (state->downstream_configured != downstream_configured_new ||
+	    state->upstream_configured != upstream_configured_new)
+		update_local = 1;
+
+	/* Remote rate changed? */
+	if (state->last_server_packet.downstream_configured != packet->downstream_configured ||
+	    state->last_server_packet.upstream_configured != packet->upstream_configured)
+		update_remote = 1;
+
+	/* Remote target changed? */
+	if (state->last_server_packet.downstream_target != packet->downstream_target ||
+	    state->last_server_packet.upstream_target != packet->upstream_target)
+		update_remote = 1;
+
+	/* Remote limits changed? */
+	if (state->last_server_packet.downstream_min != packet->downstream_min ||
+	    state->last_server_packet.downstream_max != packet->downstream_max ||
+	    state->last_server_packet.upstream_min != packet->upstream_min ||
+	    state->last_server_packet.upstream_max != packet->upstream_max)
+		update_remote = 1;
 
 	state->downstream_configured = downstream_configured_new;
 	state->upstream_configured = upstream_configured_new;
@@ -106,10 +108,13 @@ int ssr_packet_handle_receive(struct ssr_state *state, struct ssr_packet_v1 *pac
 	/* Save the last received server packet */
 	memcpy(&state->last_server_packet, packet, sizeof(*packet));
 
-	if (update || state->rate_update_force) {
-		ssr_log(LOG_INFO, "Applying rate limit: downstream %u kbps, upstream %u kbps", downstream_configured_new, upstream_configured_new);
+	/* Dump current parameters for updates on both ends*/
+	if (update_local || update_remote)
+		ssr_packet_handle_print_shaper_state(state);
+
+	/* Update local shaper if deemed necessary */
+	if (update_local)
 		return ssr_limit_apply(state, downstream_configured_new, upstream_configured_new);
-	}
 
 	return 0;
 }

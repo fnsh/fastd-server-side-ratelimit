@@ -132,9 +132,9 @@ The configured rate always reflects the configuration currently active on the se
 
 The target rate field has a different meaning on the client and server side.
 
-When sent from the client to the server, it reflects the desired shaper settings on the server side
-by the client.
-The server will use this information to determine the desired shaper settings on the server side.
+When sent from the client to the server, it reflects the received shaper settings on the client side
+from the server. This information can be used by the server to determine if the client received the
+desired shaper settings.
 
 When sent from the server to the client, it reflects the desired shaper settings on the client side by the server.
 The client will use this information to determine the desired shaper settings on the client side.
