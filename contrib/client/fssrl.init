@@ -16,6 +16,7 @@ disable_shaping() {
 
 start_instance() {
 	local section="$1"
+	local status_socket_path="/var/run/fssrl-client-$section.sock"
 	local enabled interface script downstream_min downstream_max upstream_min upstream_max log_level target subtarget interval
 	disabled_shapers=""
 
@@ -41,6 +42,7 @@ start_instance() {
 		--downstream-min "$downstream_min" \
 		--downstream-max "$downstream_max" \
 		--upstream-min "$upstream_min" \
+		--status-socket "$status_socket_path" \
 		--log-syslog \
 		--log-level "$log_level" \
 		--interval "$interval" \
