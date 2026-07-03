@@ -3,9 +3,10 @@ CFLAGS ?= -O2 -Wall -Wextra
 CPPFLAGS ?= -I.
 LDFLAGS ?=
 LDLIBS ?=
+LDLIBS += -ljson-c
 
 TARGET := fssrl-client
-SOURCES := main.c communication.c limit.c log.c packet-handler.c system.c
+SOURCES := main.c communication.c limit.c log.c packet-handler.c status-socket.c system.c
 OBJECTS := $(SOURCES:.c=.o)
 
 .PHONY: all clean

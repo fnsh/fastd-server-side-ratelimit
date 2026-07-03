@@ -12,7 +12,7 @@ define Package/fssrl-client
   SECTION:=net
   CATEGORY:=Network
   TITLE:=fastd server-side ratelimit client
-  DEPENDS:=+tc-tiny +kmod-sched-cake
+	DEPENDS:=+tc-tiny +kmod-sched-cake +libjson-c
 endef
 
 define Package/fssrl-client/description

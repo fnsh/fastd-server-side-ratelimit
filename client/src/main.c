@@ -40,7 +40,10 @@ int ssr_run_loop(struct ssr_state *state)
 		struct ssr_packet_v1 packet;
 
 		if (ssr_communication_check_health(state) < 0) {
-			sleep(state->config.interval_seconds);
+			for (int i = 0; i < state->config.interval_seconds; i++) {
+				ssr_status_socket_handle_query(state);
+				sleep(1);
+			}
 			continue;
 		}
 
@@ -59,6 +62,8 @@ int ssr_run_loop(struct ssr_state *state)
 			ssr_packet_handle_receive(state, &packet);
 		}
 
+		ssr_status_socket_handle_query(state);
+
 		sleep(1);
 	}
 }
@@ -70,6 +75,7 @@ int main(int argc, char *argv[])
 	/* defaults */
 	memset(&state, 0, sizeof(state));
 	state.communication_socket = -1;
+	state.status_socket = -1;
 
 	static struct option longopts[] = {
 		{"interface", required_argument, NULL, 'i'},
@@ -83,6 +89,7 @@ int main(int argc, char *argv[])
 		{"upstream-min", required_argument, NULL, 'c'},
 		{"upstream-max", required_argument, NULL, 'd'},
 		{"interval", required_argument, NULL, 'n'},
+		{"socket", required_argument, NULL, 'o'},
 		{"log-syslog", no_argument, NULL, 'l'},
 		{"log-level", required_argument, NULL, 'v'},
 		{NULL, 0, NULL, 0}
@@ -141,6 +148,9 @@ int main(int argc, char *argv[])
 		case 'p':
 			state.config.script = optarg;
 			break;
+		case 'o':
+			state.config.status_socket_path = optarg;
+			break;
 		case 'l':
 			log_destination = SSR_LOG_DEST_SYSLOG;
 			break;
@@ -151,7 +161,7 @@ int main(int argc, char *argv[])
 			}
 			break;
 		default:
-			fprintf(stderr, "Usage: %s --interface IFNAME --downstream-min N --downstream-max N --upstream-min N --upstream-max N --target TARGET --subtarget SUBTARGET [--log-syslog] [--log-level LEVEL]\n", argv[0]);
+			fprintf(stderr, "Usage: %s --interface IFNAME --script SCRIPT --downstream-min N --downstream-max N --upstream-min N --upstream-max N --target TARGET --subtarget SUBTARGET [--socket PATH] [--log-syslog] [--log-level LEVEL]\n", argv[0]);
 			return 1;
 		}
 	}
@@ -163,11 +173,18 @@ int main(int argc, char *argv[])
 		goto out;
 	}
 
+	if (ssr_status_socket_init(&state) < 0) {
+		ret = 1;
+		goto out;
+	}
+
 	// Disable shaping initially
 	ssr_limit_apply(&state, 0, 0);
 
 	ret = ssr_run_loop(&state);
 out:
+	ssr_status_socket_close(&state);
+	ssr_communication_close(&state);
 	ssr_log_close();
 	return ret;
 }

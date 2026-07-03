@@ -12,6 +12,7 @@
 struct ssr_config {
 	char *ratelimit_ifname;
 	char *script;
+	char *status_socket_path;
 
 	int interval_seconds;
 
@@ -55,6 +56,7 @@ struct ssr_state {
 	struct ssr_packet_v1 last_server_packet;
 
 	int communication_socket;
+	int status_socket;
 	uint8_t communication_ok;
 	uint32_t communication_sequence_number;
 	int communication_scope_id;
@@ -78,6 +80,10 @@ int ssr_communication_send(struct ssr_state *state, struct ssr_packet_v1 *packet
 int ssr_communication_receive(struct ssr_state *state, struct ssr_packet_v1 *packet);
 int ssr_communication_init(struct ssr_state *state);
 int ssr_communication_close(struct ssr_state *state);
+
+int ssr_status_socket_init(struct ssr_state *state);
+int ssr_status_socket_handle_query(struct ssr_state *state);
+int ssr_status_socket_close(struct ssr_state *state);
 
 int ssr_limit_apply(struct ssr_state *state, uint32_t downstream_rate, uint32_t upstream_rate);
 
