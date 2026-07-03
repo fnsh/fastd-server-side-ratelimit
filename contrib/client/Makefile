@@ -31,6 +31,7 @@ endef
 define Package/fssrl-client/install
 	$(INSTALL_DIR) $(1)/usr/sbin
 	$(INSTALL_BIN) $(PKG_BUILD_DIR)/fssrl-client $(1)/usr/sbin/fssrl-client
+	$(INSTALL_BIN) $(PKG_BUILD_DIR)/status-query $(1)/usr/sbin/status-query
 
 	$(INSTALL_DIR) $(1)/etc/init.d
 	$(INSTALL_BIN) $(FSSRL_CONTRIB_DIR)/client/fssrl.init $(1)/etc/init.d/fssrl
