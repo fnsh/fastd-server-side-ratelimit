@@ -4,6 +4,7 @@
 #include <unistd.h>
 #include <stdint.h>
 #include <sys/wait.h>
+#include <time.h>
 #include <errno.h>
 
 #include <arpa/inet.h>
@@ -34,18 +35,33 @@ int ssr_validate_config(struct ssr_config *config)
 	return 0;
 }
 
+int ssr_loop_usleep(int usec)
+{
+	struct timespec req, rem;
+	req.tv_sec = usec / 1000000;
+	req.tv_nsec = (usec % 1000000) * 1000;
+	while (nanosleep(&req, &rem) < 0) {
+		if (errno == EINTR) {
+			req = rem;
+		} else {
+			ssr_log_errno(LOG_ERR, errno, "nanosleep");
+			return -1;
+		}
+	}
+	return 0;
+}
+
 int ssr_run_loop(struct ssr_state *state)
 {
 	while (1) {
 		struct ssr_packet_v1 packet;
 
-		if (ssr_communication_check_health(state) < 0) {
-			for (int i = 0; i < state->config.interval_seconds; i++) {
-				ssr_status_socket_handle_query(state);
-				sleep(1);
-			}
+		ssr_loop_usleep(1000);
+
+		ssr_status_socket_handle_query(state);
+
+		if (ssr_communication_check_health(state) < 0)
 			continue;
-		}
 
 		if (state->communication_last_send_time + state->config.interval_seconds < time(NULL)) {
 			state->communication_last_send_time = time(NULL);
@@ -61,10 +77,6 @@ int ssr_run_loop(struct ssr_state *state)
 		if (ssr_communication_receive(state, &packet) == 0) {
 			ssr_packet_handle_receive(state, &packet);
 		}
-
-		ssr_status_socket_handle_query(state);
-
-		sleep(1);
 	}
 }
 

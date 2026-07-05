@@ -41,7 +41,6 @@ int ssr_communication_check_health(struct ssr_state *state)
 				state->communication_ok = 0;
 			}
 			ssr_communication_close(state);
-			sleep(5);
 			return ret;
 		} else {
 			state->communication_ok = 1;
