@@ -89,7 +89,7 @@ int main(int argc, char *argv[])
 		{"upstream-min", required_argument, NULL, 'c'},
 		{"upstream-max", required_argument, NULL, 'd'},
 		{"interval", required_argument, NULL, 'n'},
-		{"socket", required_argument, NULL, 'o'},
+		{"status-socket", required_argument, NULL, 'o'},
 		{"log-syslog", no_argument, NULL, 'l'},
 		{"log-level", required_argument, NULL, 'v'},
 		{NULL, 0, NULL, 0}
