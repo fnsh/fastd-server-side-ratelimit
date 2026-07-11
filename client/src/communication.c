@@ -91,7 +91,7 @@ int ssr_communication_bind(struct ssr_state *state)
 	addr.sin6_scope_id = state->communication_scope_id;
 
 	if (bind(state->communication_socket, (struct sockaddr *)&addr, sizeof(addr)) < 0) {
-		ssr_log_errno(LOG_ERR, errno, "bind");
+		ssr_log_errno(LOG_DEBUG, errno, "bind");
 		close(state->communication_socket);
 		return -1;
 	}
@@ -144,14 +144,14 @@ int ssr_communication_init(struct ssr_state *state)
 	if (state->communication_socket < 0) {
 		state->communication_socket = ssr_communication_socket_create();
 		if (state->communication_socket < 0) {
-			ssr_log(LOG_ERR, "Failed to create communication socket");
+			ssr_log(LOG_DEBUG, "Failed to create communication socket");
 			return -ENOSYS;
 		}
 	}
 
 	/* Bind to interface */
 	if (ssr_communication_bind(state) < 0) {
-		ssr_log(LOG_ERR, "Failed to bind communication socket to interface %s: %d", state->config.ratelimit_ifname, errno);
+		ssr_log(LOG_DEBUG, "Failed to bind communication socket to interface %s: %d", state->config.ratelimit_ifname, errno);
 		return -ENOENT;
 	}
 
