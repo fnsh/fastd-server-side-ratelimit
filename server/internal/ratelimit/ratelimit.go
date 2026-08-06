@@ -164,8 +164,8 @@ func (s *RateLimiterInterfaceState) UpdateClientSignaledRates() (bool, error) {
 	}
 
 	// Global configuration flags - Requests
-	downShapingRequested := (latestMessage.GlobalConfigurationFlags & (1 << 0)) != 0
-	upShapingRequested := (latestMessage.GlobalConfigurationFlags & (1 << 1)) != 0
+	downShapingRequested := (latestMessage.GlobalConfigurationFlags & (1 << 1)) != 0
+	upShapingRequested := (latestMessage.GlobalConfigurationFlags & (1 << 0)) != 0
 
 	if downShapingRequested != s.RemoteRequests.DisableDownstreamShaping {
 		s.RemoteRequests.DisableDownstreamShaping = downShapingRequested
