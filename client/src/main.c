@@ -56,7 +56,7 @@ int ssr_run_loop(struct ssr_state *state)
 	while (1) {
 		struct ssr_packet_v1 packet;
 
-		ssr_loop_usleep(1000);
+		ssr_loop_usleep(50000);
 
 		ssr_status_socket_handle_query(state);
 
