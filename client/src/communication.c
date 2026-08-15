@@ -19,10 +19,10 @@ int ssr_communication_check_health(struct ssr_state *state)
 	int ret = 0;
 
 	/* Need to validate Network is set up correctly.
-		* The interface might not be there yet or have disappeared.
-		*
-		* For this reason, check if the interface is present.
-		*/
+	 * The interface might not be there yet or have disappeared.
+	 *
+	 * For this reason, check if the interface is present.
+	 */
 
 	if (scope_id != state->communication_scope_id) {
 		if (state->communication_scope_id != 0) {
