@@ -60,8 +60,10 @@ int ssr_run_loop(struct ssr_state *state)
 
 		ssr_status_socket_handle_query(state);
 
-		if (ssr_communication_check_health(state) < 0)
+		if (ssr_communication_check_health(state) < 0) {
+			sleep(1);
 			continue;
+		}
 
 		if (state->communication_last_send_time + state->config.interval_seconds < time(NULL)) {
 			state->communication_last_send_time = time(NULL);

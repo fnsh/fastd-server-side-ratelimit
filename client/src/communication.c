@@ -33,6 +33,10 @@ int ssr_communication_check_health(struct ssr_state *state)
 		ssr_communication_close(state);
 	}
 
+	/* Interface not found - status cleared in previous case as last != 0 */
+	if (scope_id == 0)
+		return -ENOENT;
+
 	if (!state->communication_ok){
 		ret = ssr_communication_init(state);
 		if (ret < 0) {
