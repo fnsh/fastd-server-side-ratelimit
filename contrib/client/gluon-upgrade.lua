@@ -51,6 +51,13 @@ uci:section('fssrl', 'fssrl', 'vpn', {
 	model_name = platform.get_board_name(),
 })
 
+-- Check if ratelimiting shall be force-disabled
+if uci:get_bool('gluon', 'mesh_vpn', 'fssrl_disabled') then
+	uci:set('fssrl', 'vpn', 'disable_shaping', {'local-upstream', 'remote-upstream', 'local-downstream', 'remote-downstream'})
+else
+	uci:delete('fssrl', 'vpn', 'disable_shaping')
+end
+
 uci:save('network')
 uci:save('simple-tc')
 uci:save('sqm')
