@@ -211,14 +211,15 @@ func (s RateLimiterInterfaceState) UpdateSettings(targetSettings []config.Target
 
 	s.LastUpdateSequenceNumber = latestMessage.SequenceNumber
 
-	/* Determine starting point. */
-	if (s.LocalTargetRate.DownstreamRate == 0 && s.LocalTargetRate.UpstreamRate == 0) || updated {
-		/* In the update case, we might have old limits configured.
-		 * Set to 0 here to indicate shaper shall be disabled if defaults are not set.
-		 */
+	/* Reset State in case update of rate information was RXed from the client */
+	if updated {
+		/* Reset local target rates to 0 to indicate shaper should be disabled until new rates are applied */
 		s.LocalTargetRate.DownstreamRate = 0
 		s.LocalTargetRate.UpstreamRate = 0
+	}
 
+	/* Determine starting point. */
+	if s.LocalTargetRate.DownstreamRate == 0 && s.LocalTargetRate.UpstreamRate == 0 {
 		/* By default, use the target/subtarget defaults if available, otherwise use the client signaled rates. */
 		if targetErr == nil {
 			s.LocalTargetRate.DownstreamRate = targetLimit.InitialDownstreamRate
