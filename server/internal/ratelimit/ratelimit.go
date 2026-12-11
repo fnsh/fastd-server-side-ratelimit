@@ -221,18 +221,23 @@ func (s RateLimiterInterfaceState) UpdateSettings(targetSettings []config.Target
 	/* Determine starting point. */
 	if s.LocalTargetRate.DownstreamRate == 0 && s.LocalTargetRate.UpstreamRate == 0 {
 		/* Decision on the initial rate is determined by the clients sent preferences
-		* In case a maximum rate is received, it will be taken as the set rate.
-		* If no preference is received, the initial rate from the target settings will be used.
+		 *  - In case a maximum rate is received, it will be taken as the set rate.
+		 *  - If no preference is received, the initial rate from the target settings will be used.
+		 *  - If no rate from client is set and no initial rate is specified for the target, use the maximum rate from the target settings.
 		 */
 		if s.ClientLimits.MaxDownstreamRate > 0 {
 			s.LocalTargetRate.DownstreamRate = s.ClientLimits.MaxDownstreamRate
 		} else if targetErr == nil && targetLimit.InitialDownstreamRate > 0 {
 			s.LocalTargetRate.DownstreamRate = targetLimit.InitialDownstreamRate
+		} else if targetErr == nil && targetLimit.MaxDownstreamRate > 0 {
+			s.LocalTargetRate.DownstreamRate = targetLimit.MaxDownstreamRate
 		}
 		if s.ClientLimits.MaxUpstreamRate > 0 {
 			s.LocalTargetRate.UpstreamRate = s.ClientLimits.MaxUpstreamRate
 		} else if targetErr == nil && targetLimit.InitialUpstreamRate > 0 {
 			s.LocalTargetRate.UpstreamRate = targetLimit.InitialUpstreamRate
+		} else if targetErr == nil && targetLimit.MaxUpstreamRate > 0 {
+			s.LocalTargetRate.UpstreamRate = targetLimit.MaxUpstreamRate
 		}
 	} else {
 		// ToDo: Dynamic rate adaption here
